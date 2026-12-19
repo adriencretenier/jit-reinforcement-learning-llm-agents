@@ -35,4 +35,4 @@ JitRL lets a deployed LLM agent keep improving **without any gradient update**. 
 
 ## Author
 
-Adrien Créténier — MSc Data Science, École Polytechnique
+Antoine Chosson, Jad El Azzi, Adrien Créténier — MSc Data Science, École Polytechnique
