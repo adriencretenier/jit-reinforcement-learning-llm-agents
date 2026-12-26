@@ -15,7 +15,7 @@ except ImportError:
 
 
 class CrossEpisodeMemory:
-    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "text-embedding-ada-002"):
+    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002"):
         self.base_dir = base_dir
         self.gamma = gamma
         self.llm_model = llm_model

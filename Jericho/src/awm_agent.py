@@ -1,5 +1,6 @@
 import os
 import json
+import random
 from .openai_helpers import chat_completion_with_retries
 
 
@@ -264,6 +265,18 @@ Use this workflow as a reference. Follow the steps when applicable, but adapt to
 WORKFLOW GUIDE: No workflow available yet. This is the first episode - explore and discover!
 """
 
+        # Give AWM the same list of valid actions as JitRL, for a fair comparison
+        valid_actions = info.get('valid', []) if (info and self.args.use_valid_actions) else None
+        valid_actions_text = ""
+        if valid_actions:
+            valid_actions = valid_actions[:]
+            random.shuffle(valid_actions)
+            valid_actions_text = (
+                f"REFERENCE ACTIONS (ONLY VALID ACTIONS):\n{valid_actions}\n\n"
+                "**STRICT REQUIREMENT**: You MUST select your action EXCLUSIVELY from this list. "
+                "Any action not in this list is INVALID. The list is unordered."
+            )
+
         # Build user prompt
         user_prompt = f"""
 {workflow_section}
@@ -280,6 +293,8 @@ Important:
 - If you're in an unfamiliar situation not covered by the workflow, explore carefully
 - Do not repeat failed actions
 - Keep commands simple (1-3 words)
+
+{valid_actions_text}
 
 Your response MUST strictly follow this format:
 REASONING: [Brief explanation of your choice based on workflow and current state]
@@ -299,7 +314,7 @@ ACTION: open mailbox
             model=self.args.llm_model,
             sys_prompt=sys_prompt,
             prompt=user_prompt,
-            max_tokens=400,
+            max_tokens=3000,
             temperature=self.args.llm_temperature,
         )
 
@@ -326,6 +341,7 @@ ACTION: open mailbox
 
         lines = full_response.strip().split('\n')
         for line in lines:
+            line = line.replace('*', '').strip()
             if line.upper().startswith("ACTION:"):
                 action_text = line.split(":", 1)[1].strip()
                 break

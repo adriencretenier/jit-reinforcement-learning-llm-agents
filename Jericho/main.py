@@ -29,6 +29,8 @@ def parse_args():
     parser.add_argument('--gamma', default=0.5, type=float, help="Discount factor for computing returns in cross-episode memory.")
     parser.add_argument('--max_trajectory_window', default=5, type=int, help="Maximum window size for trajectory comparison (uses sliding window for longer trajectories).")
     parser.add_argument('--exploration_rate', default=0.65, type=float, help="Exploration rate parameter for adjusting confidence calculation in action selection.")
+    parser.add_argument('--exploration_alpha', default=5.0, type=float, help="UCB exploration bonus (alpha in the paper, Table 10).")
+    parser.add_argument('--llm_reasoning', type=str, default='off', choices=['off', 'on', 'default'], help="Reasoning mode of the LLM: off, on, or the provider's default.")
     parser.add_argument('--use_history_prompt', default=True, action=argparse.BooleanOptionalAction, help="Use history-based prompt generation that compares with top-scoring episodes (recommended).")
 
     # Debug options
@@ -75,6 +77,7 @@ if __name__ == "__main__":
     setup_multiprocessing_for_debug()
     
     args = parse_args()
+    os.environ['LLM_REASONING'] = args.llm_reasoning
     os.makedirs(args.output_path, exist_ok=True)
     
     evaluator = GameEvaluator(args)

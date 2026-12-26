@@ -1,4 +1,6 @@
 import time
+import queue
+import threading
 from typing import Mapping
 import openai
 from openai import OpenAI
@@ -10,6 +12,35 @@ from dotenv import load_dotenv
 # Force reload from .env file, overriding system environment variables
 load_dotenv(override=True)
 encoding = tiktoken.get_encoding("cl100k_base")
+
+def call_with_deadline(request, seconds, label):
+    """Run an API request, give up after `seconds`, and print how long it took.
+
+    The request runs in a separate thread, so that a server that never answers
+    cannot freeze the whole run. The caller's retry loop then tries again.
+    """
+    box = queue.Queue()
+
+    def worker():
+        try:
+            box.put((True, request()))
+        except BaseException as e:
+            box.put((False, e))
+
+    start = time.time()
+    threading.Thread(target=worker, daemon=True).start()
+    try:
+        ok, value = box.get(timeout=seconds)
+    except queue.Empty:
+        print(f"[TIMEOUT] {label}: no answer after {seconds}s", flush=True)
+        raise openai.OpenAIError(f"{label}: no answer after {seconds}s") from None
+    if not ok:
+        raise value
+    usage = getattr(value, "usage", None)
+    print(f"[CALL] {label} | {time.time() - start:.1f}s | "
+          f"in {getattr(usage, 'prompt_tokens', '?')} | out {getattr(usage, 'completion_tokens', '?')} | "
+          f"{getattr(value, 'provider', '?')}", flush=True)
+    return value
 
 def chat_completion_with_retries(model: str, sys_prompt: str, prompt: str, max_retries: int = 5, retry_interval_sec: int = 20, top_logprobs=0, response_format=None, **kwargs) -> Mapping:
 
@@ -34,9 +65,24 @@ def chat_completion_with_retries(model: str, sys_prompt: str, prompt: str, max_r
 
             if response_format:
                 create_params["response_format"] = response_format
+
+            # Same reasoning setting for every method (see --llm_reasoning)
+            reasoning_mode = os.getenv("LLM_REASONING", "default")
+            if reasoning_mode in ("on", "off"):
+                create_params["extra_body"] = {"reasoning": {"enabled": reasoning_mode == "on"}}
             
-            res = client.chat.completions.create(**create_params)
+            # The step evaluator writes long answers: give it more time
+            deadline = 600 if create_params.get("max_tokens", 0) > 5000 else 90
+            res = call_with_deadline(
+                lambda: client.with_options(timeout=deadline, max_retries=0).chat.completions.create(**create_params),
+                deadline, "LLM")
             
+            # An empty answer would crash the agent or silently become "look": retry
+            content = res.choices[0].message.content if res.choices else None
+            if not content:
+                print(f"[EMPTY_RESPONSE] The LLM returned no text ({n_attempts_remaining - 1} attempts remaining)", flush=True)
+                continue
+
             return res
 
         except (
@@ -108,7 +154,7 @@ def claude_completion_with_retries(model: str, sys_prompt: str, prompt: str, max
     print("Failed to get Claude response after all retries")
     return ""
 
-def get_embedding_with_retries(text: str, model: str = "text-embedding-ada-002", max_retries: int = 5, retry_interval_sec: int = 20, max_tokens: int = 8000):
+def get_embedding_with_retries(text: str, model: str = "openai/text-embedding-ada-002", max_retries: int = 5, retry_interval_sec: int = 20, max_tokens: int = 8000):
     """
     Get text embedding using OpenAI API with retries.
 
@@ -128,20 +174,19 @@ def get_embedding_with_retries(text: str, model: str = "text-embedding-ada-002",
     text = truncate_text(text, max_tokens)
 
     # Use OPENAI_API_KEY2 for direct OpenAI embedding API (not OpenRouter)
-    api_key = os.getenv("OPENAI_API_KEY2")
+    api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         print("Warning: OPENAI_API_KEY2 not found in environment variables (required for embeddings)")
         return None
 
     # Use direct OpenAI API (not through openrouter)
-    client = OpenAI(api_key=api_key)
+    client = OpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
 
     for n_attempts_remaining in range(max_retries, 0, -1):
         try:
-            response = client.embeddings.create(
-                model=model,
-                input=text
-            )
+            response = call_with_deadline(
+                lambda: client.with_options(timeout=30, max_retries=0).embeddings.create(model=model, input=text),
+                30, "embedding")
 
             # Extract embedding vector
             embedding = np.array(response.data[0].embedding, dtype=np.float32)
