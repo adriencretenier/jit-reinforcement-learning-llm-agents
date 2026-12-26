@@ -467,8 +467,7 @@ class JitRLAgent:
         valid_actions_text = ""
         if valid_actions:
             valid_actions = valid_actions[:]  # make a copy to avoid side effects
-            rng = random.Random(time.time_ns())
-            rng.shuffle(valid_actions)
+            random.shuffle(valid_actions)  # seeded by --seed in evaluation.py
             print(f"Valid actions (shuffled): {valid_actions}")
             valid_actions_text = f"\nREFERENCE ACTIONS (ONLY VALID ACTIONS):\n{valid_actions}\n\n**STRICT REQUIREMENT**: These are the ONLY valid actions for the current state. You MUST select your actions EXCLUSIVELY from this list. Any action not in this list is INVALID and will be rejected by the game. Do NOT create, modify, or suggest any custom actions.**\n"
 
@@ -765,6 +764,7 @@ KEY RULES:
                 
         else:
             full_response = ""
+            options_with_logits = {}
             action_text = "look" # Default action
         updated_options_with_logits = self.update_scores(state_node, options_with_logits, k=self.args.retrieval_top_k, r=self.args.retrieval_threshold, memory_text=memory_text, info=info)
         if updated_options_with_logits.items():
