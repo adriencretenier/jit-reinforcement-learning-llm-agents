@@ -14,7 +14,11 @@ def parse_args():
 
     # TextWorld drift experiment (our contribution)
     parser.add_argument('--tw_schedule', type=str, default=None, help='TextWorld mode, e.g. "A:15,B:15,A:15". If empty, Jericho is used as before.')
-    
+    parser.add_argument('--memory_strategy', type=str, default='none',
+                        choices=['none', 'window', 'adwin_reset', 'adwin_archive'],
+                        help='Bloc 2: how memory forgets. "none" = original JitRL.')
+    parser.add_argument('--window_size', type=int, default=5,
+                        help='For "window": number of recent episodes kept in memory.')
     # Game
     parser.add_argument('--rom_path', default='jericho-games/', type=str, help="Path to the directory containing game ROMs.")
     parser.add_argument('--game_name', default='library', type=str, help="Name of the game to play (e.g., 'zork1', 'library').")
