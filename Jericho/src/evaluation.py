@@ -29,6 +29,12 @@ class GameEvaluator:
         self.args = args
         self.base_output_path = os.path.join(self.args.output_path, self.args.game_name)
         os.makedirs(self.base_output_path, exist_ok=True)
+        if self.args.agent_type == 'jitrl' and getattr(self.args, 'enable_cross_mem', True):
+            model_slug = self.args.llm_model.replace('/', '_').replace('\\', '_')
+            mem_file = os.path.join(self.base_output_path, self.args.agent_type, model_slug, 'episodes.jsonl')
+            if os.path.exists(mem_file):
+                raise SystemExit(f"A memory from a previous run already exists:\n  {mem_file}\n"
+                                 f"Use a new --output_path for each run.")
         if self.args.seed is None:
             self.args.seed = random.randint(0, 100000)
         np.random.seed(self.args.seed)

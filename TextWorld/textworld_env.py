@@ -57,17 +57,14 @@ def parse_schedule(schedule, game_files):
     returns    : a list with one game file per episode (45 items here)
     """
     schedule_parsed = []
-    schedule_list = schedule.split(',')
-    for sequence in schedule_list: 
-        sequence.strip()
-        version, iterations = sequence.split(':')
-        iterations = int(iterations)
-        schedule_parsed.extend([game_files[version]] * int(iterations))
+    for sequence in schedule.split(','):
+        version, iterations = sequence.strip().split(':')
+        schedule_parsed.extend([game_files[version.strip()]] * int(iterations))
     return schedule_parsed
 
 
 if __name__ == "__main__":
-    s = parse_schedule("A:2,B:3", {"A": "vault_A.z8", "B": "vault_B.z8"})
+    s = parse_schedule("A:2, B:3", {"A": "vault_A.z8", "B": "vault_B.z8"})
     print(s, len(s))
 
         
