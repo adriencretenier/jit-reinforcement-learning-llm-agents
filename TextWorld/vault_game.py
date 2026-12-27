@@ -85,8 +85,7 @@ def build_game(key_chest, trap_chest, path):
     opts.force_recompile = True
     return textworld.generator.compile_game(game, opts), walkthrough
 
-
-game_A, walk_A = build_game("blue", "green", "./TextWorld/vault_A.z8") # key in blue, trap in green
+game_A, walk_A = build_game("blue", "red", "./TextWorld/vault_A.z8") # key in blue, trap in green
 game_B, walk_B = build_game("red",  "blue",  "./TextWorld/vault_B.z8") # key in red, trap in blue
 
 
@@ -117,8 +116,9 @@ def play(game, commands, label):
 
 print("--- GAME A ---")
 play(game_A, walk_A, "winning path")
-play(game_A, ["open green chest"], "chest trap")
+play(game_A, ["open red chest"], "chest trap")
 play(game_A, walk_A[:5] + ["open right cabinet"], "cabinet trap")
+play(game_A, ["open green chest"], "green is empty in A")
 print("--- GAME B ---")
 play(game_B, walk_B, "winning path")
 play(game_B, ["open blue chest"], "chest trap")

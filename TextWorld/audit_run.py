@@ -14,7 +14,8 @@ from collections import Counter
 from pathlib import Path
 
 STEP_LIMIT = int(sys.argv[3]) if len(sys.argv) > 3 else 18   # optional 3rd argument
-RULES = {"A": {"key": "blue", "trap": "green"}, "B": {"key": "red", "trap": "blue"}}
+RULES = {"A": {"key": "blue", "trap": "red"},
+         "B": {"key": "red", "trap": "blue"}}
 
 
 # ---------- 1. Step by step, from the terminal log ----------

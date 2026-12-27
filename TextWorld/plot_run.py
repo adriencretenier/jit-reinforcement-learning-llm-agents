@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # Which chest holds the key / is the trap in each version (must match vault_game.py)
-RULES = {"A": {"key": "blue", "trap": "green"},
+RULES = {"A": {"key": "blue", "trap": "red"},
          "B": {"key": "red", "trap": "blue"}}
 
 

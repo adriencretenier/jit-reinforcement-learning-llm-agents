@@ -23,7 +23,8 @@ class TextWorldEnv:
 
     def _make_info(self, state):
         return {
-            "valid": state.admissible_commands or [],
+            "valid": [a for a in (state.admissible_commands or [])
+                      if not a.startswith(("look", "inventory", "examine"))],
             "inv":   state.inventory.lower(),
             "look":  state.description.lower(),
             "score": state.score,

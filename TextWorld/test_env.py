@@ -29,5 +29,5 @@ print("OPENING TEXT:", repr(ob))
 
 # 2. Behaviour checks (same as before)
 run(GAME_A, walk_A, 18, "A: winning path")
-run(GAME_A, ["open green chest"], 18, "A: trap")
+run(GAME_A, ["open red chest"], 18, "A: trap")
 run(GAME_A, ["look"] * 5, 3, "A: step limit 3")
