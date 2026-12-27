@@ -106,7 +106,7 @@ class GameEvaluator:
         self.args.llm_model_name_for_log = self.args.llm_model.replace('/', '_') # for logging
         
         timestamp = time.strftime("%Y%m%d-%H%M%S")
-        log_file_name = f"... Episode: {episode_num}, Game file: {game_file if self.args.tw_schedule else self.args.rom_path} ..."
+        log_file_name = f"episode_{episode_num:03d}_{timestamp}.txt"
         log_file_path = os.path.join(self.log_dir, log_file_name)
         os.makedirs(self.log_dir, exist_ok=True)
 
@@ -126,7 +126,9 @@ class GameEvaluator:
         score = info['score']
         
         with open(log_file_path, 'w', encoding='utf-8') as output:
-            output.write(f"Game: {self.args.game_name}, Model: {self.args.llm_model}, Episode: {episode_num}, Seed for episode: {episode_specific_seed}\n")
+            output.write(f"Game: {self.args.game_name}, Model: {self.args.llm_model}, Episode: {episode_num}, "
+                        f"Seed for episode: {episode_specific_seed}, "
+                        f"Game file: {game_file if self.args.tw_schedule else self.args.rom_path}\n")            
             agent.start_episode()
             output.write(f"Guiding prompt: {agent.guiding_prompt}\n")
 
