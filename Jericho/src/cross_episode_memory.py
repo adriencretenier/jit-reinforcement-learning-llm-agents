@@ -15,9 +15,11 @@ except ImportError:
 
 
 class CrossEpisodeMemory:
-    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002"):
+    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002", memory_strategy: str = "none", window_size: int = 5):
         self.base_dir = base_dir
         self.gamma = gamma
+        self.memory_strategy = memory_strategy
+        self.window_size = window_size
         self.llm_model = llm_model
         self.eval_llm_model = eval_llm_model or llm_model  # Use eval_llm_model if provided, otherwise use llm_model
         self.vector_dim = vector_dim
@@ -422,6 +424,10 @@ class CrossEpisodeMemory:
 
 
             metadata = self.step_metadata[idx]
+            # Sliding window, ignore memories older than the last W episodes
+            if self.memory_strategy == 'window':
+                if metadata.get('episode_number', 0) <= self.current_episode_number - self.window_size:
+                    continue
             step_data = metadata.get('step_data', {})
             history_current_state = metadata.get('current_env_info', {})
             history_past_states = metadata.get('trajectory_context', [])

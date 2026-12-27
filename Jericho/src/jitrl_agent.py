@@ -35,7 +35,9 @@ class JitRLAgent:
                 self.cross_mem_dir,
                 gamma=gamma,
                 llm_model=llm_model,
-                eval_llm_model=eval_llm_model
+                eval_llm_model=eval_llm_model,
+                memory_strategy=getattr(self.args, 'memory_strategy', 'none'),
+                window_size=getattr(self.args, 'window_size', 5)
             )
 
             # Load the latest guiding prompt from saved history if available and if update is enabled
