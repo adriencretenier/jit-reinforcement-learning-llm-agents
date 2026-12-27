@@ -1,5 +1,7 @@
 import textworld
 from textworld import GameMaker
+from pathlib import Path
+HERE = Path(__file__).parent
 
 def build_game(key_chest, trap_chest, path):
     
@@ -85,8 +87,8 @@ def build_game(key_chest, trap_chest, path):
     opts.force_recompile = True
     return textworld.generator.compile_game(game, opts), walkthrough
 
-game_A, walk_A = build_game("blue", "red", "./TextWorld/vault_A.z8") # key in blue, trap in green
-game_B, walk_B = build_game("red",  "blue",  "./TextWorld/vault_B.z8") # key in red, trap in blue
+game_A, walk_A = build_game("blue", "red",  str(HERE / "vault_A.z8"))
+game_B, walk_B = build_game("red",  "blue", str(HERE / "vault_B.z8"))
 
 
 def trace(game, commands):

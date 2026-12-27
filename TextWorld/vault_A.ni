@@ -167,7 +167,7 @@ Test quest3_0 with "open blue chest / take store key from blue chest / unlock st
 Every turn:
 	if quest3 completed is true:
 		do nothing;
-	else if The player is in r_0 and The c_1 is in r_0 and The c_1 is open:
+	else if The player is in r_0 and The c_2 is in r_0 and The c_2 is open:
 		end the story; [Lost]
 	else if The player is in r_1 and The c_4 is in r_1 and The c_4 is open:
 		end the story; [Lost]
