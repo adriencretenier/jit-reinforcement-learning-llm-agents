@@ -10,6 +10,12 @@ from .jitrl_agent import JitRLAgent
 from .naive_agent import NaiveAgent
 from .awm_agent import AWMAgent
 from .env import JerichoEnv
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]    # evaluation.py → src → Jericho → repo
+sys.path.append(str(REPO_ROOT / "TextWorld"))      # let Python search in TextWorld/
+from textworld_env import TextWorldEnv, parse_schedule
 
 class StateNode:
     def __init__(self, state, reward=0.0):
@@ -27,7 +33,15 @@ class GameEvaluator:
             self.args.seed = random.randint(0, 100000)
         np.random.seed(self.args.seed)
         random.seed(self.args.seed)
-        self.args.rom_path = os.path.join(self.args.rom_path, utils.game_file(self.args.game_name))
+        # TextWorld Mode: 
+        if self.args.tw_schedule:                                 
+            game_files = {"A": str(REPO_ROOT / "TextWorld" / "vault_A.z8"),
+                        "B": str(REPO_ROOT / "TextWorld" / "vault_B.z8")}
+            self.schedule = parse_schedule(self.args.tw_schedule, game_files)
+            self.args.eval_runs = len(self.schedule)  
+        # Jericho mode fallback              
+        else:                                                       
+            self.args.rom_path = os.path.join(self.args.rom_path, utils.game_file(self.args.game_name))
     
     def run_evaluation(self) -> Dict[str, Any]:
 
@@ -92,15 +106,21 @@ class GameEvaluator:
         self.args.llm_model_name_for_log = self.args.llm_model.replace('/', '_') # for logging
         
         timestamp = time.strftime("%Y%m%d-%H%M%S")
-        log_file_name = f"episode_{episode_num:03d}_{timestamp}.txt"
+        log_file_name = f"... Episode: {episode_num}, Game file: {game_file if self.args.tw_schedule else self.args.rom_path} ..."
         log_file_path = os.path.join(self.log_dir, log_file_name)
         os.makedirs(self.log_dir, exist_ok=True)
 
         episode_specific_seed = self.args.seed + episode_num if self.args.seed is not None else random.randint(0, 1000000)
 
-        env = JerichoEnv(rom_path=self.args.rom_path,
-                        seed=episode_specific_seed, 
-                        step_limit=self.args.env_step_limit)
+        # TextWorld mode
+        if self.args.tw_schedule:                                 
+            game_file = self.schedule[episode_num]                
+            env = TextWorldEnv(game_file, step_limit=self.args.env_step_limit)
+        # Fallback to Jericho
+        else:                                                     
+            env = JerichoEnv(rom_path=self.args.rom_path,
+                            seed=episode_specific_seed,
+                            step_limit=self.args.env_step_limit)
 
         ob, info = env.reset()
         score = info['score']
