@@ -11,6 +11,9 @@ except ImportError:
 
 def parse_args():
     parser = argparse.ArgumentParser()
+
+    # TextWorld drift experiment (our contribution)
+    parser.add_argument('--tw_schedule', type=str, default=None, help='TextWorld mode, e.g. "A:15,B:15,A:15". If empty, Jericho is used as before.')
     
     # Game
     parser.add_argument('--rom_path', default='jericho-games/', type=str, help="Path to the directory containing game ROMs.")

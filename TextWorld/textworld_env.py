@@ -41,4 +41,27 @@ class TextWorldEnv:
 
         ob = state.feedback.lower()
         info = self._make_info(state)
-        return ob, reward, done, info         
+        return ob, reward, done, info   
+
+
+def parse_schedule(schedule, game_files):
+    """
+    schedule   : "A:15,B:15,A:15"
+    game_files : {"A": "path/vault_A.z8", "B": "path/vault_B.z8"}
+    returns    : a list with one game file per episode (45 items here)
+    """
+    schedule_parsed = []
+    schedule_list = schedule.split(',')
+    for sequence in schedule_list: 
+        sequence.strip()
+        version, iterations = sequence.split(':')
+        iterations = int(iterations)
+        schedule_parsed.extend([game_files[version]] * int(iterations))
+    return schedule_parsed
+
+
+if __name__ == "__main__":
+    s = parse_schedule("A:2,B:3", {"A": "vault_A.z8", "B": "vault_B.z8"})
+    print(s, len(s))
+
+        
