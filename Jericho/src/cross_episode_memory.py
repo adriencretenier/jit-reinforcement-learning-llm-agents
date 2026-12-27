@@ -15,11 +15,12 @@ except ImportError:
 
 
 class CrossEpisodeMemory:
-    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002", memory_strategy: str = "none", window_size: int = 5):
+    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002", memory_strategy: str = "none", window_size: int = 5, fix_known_bugs: bool = False):
         self.base_dir = base_dir
         self.gamma = gamma
         self.memory_strategy = memory_strategy
-        self.window_size = window_size
+        self.fix_known_bugs = fix_known_bugs
+        self.window_size = window_size 
         self.llm_model = llm_model
         self.eval_llm_model = eval_llm_model or llm_model  # Use eval_llm_model if provided, otherwise use llm_model
         self.vector_dim = vector_dim
@@ -437,13 +438,16 @@ class CrossEpisodeMemory:
             sim1 = self._jaccard(query_history_tokens, history_tokens, ngram=1)
             similarity = sim1*0.3 + sim2*0.7
 
-            # Calculate discounted return using stored future rewards and current gamma
+             # Calculate discounted return using stored future rewards and current gamma
             future_rewards = metadata.get('future_rewards', [])
             discounted_return = 0.0
             for u, step_reward in enumerate(future_rewards):
                 llm_step_score = step_data.get('llm_step_score', 0)
                 discount = self.gamma ** u
-                discounted_return += discount * (step_reward if step_reward != 0 else llm_step_score)
+                if self.fix_known_bugs:
+                    discounted_return += discount * step_reward
+                else:
+                    discounted_return += discount * (step_reward if step_reward != 0 else llm_step_score)
                 # discounted_return += discount * (step_reward + llm_step_score)
 
             result = {
@@ -592,7 +596,7 @@ class CrossEpisodeMemory:
             delta_scores.append(delta)
             prev_score = current_score
 
-        num_steps = len(states) - 1 if success and len(states) > 0 else len(states)
+        num_steps = len(states) - 1 if success and len(states) > 0 and not self.fix_known_bugs else len(states)
 
         episode = {
             'timestamp': os.path.basename(self.base_dir),  # Use directory name as timestamp
@@ -629,7 +633,7 @@ class CrossEpisodeMemory:
             }
             episode['steps'].append(step)
 
-        if not success and episode['steps']:
+        if not success and episode['steps'] and not self.fix_known_bugs:
             episode['steps'][-1]['reward'] = -10
 
         # Store all steps in vector database after episode is complete

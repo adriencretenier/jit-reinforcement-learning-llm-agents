@@ -19,6 +19,9 @@ def parse_args():
                         help='Bloc 2: how memory forgets. "none" = original JitRL.')
     parser.add_argument('--window_size', type=int, default=5,
                         help='For "window": number of recent episodes kept in memory.')
+    parser.add_argument('--fix_known_bugs', default=False, action=argparse.BooleanOptionalAction,
+                        help='Bloc 2: fix 3 bugs found in the authors\' code (invalid memory actions, '
+                             '-10 penalty overwritten, winning step dropped). Off = original code.')
     # Game
     parser.add_argument('--rom_path', default='jericho-games/', type=str, help="Path to the directory containing game ROMs.")
     parser.add_argument('--game_name', default='library', type=str, help="Name of the game to play (e.g., 'zork1', 'library').")

@@ -37,7 +37,8 @@ class JitRLAgent:
                 llm_model=llm_model,
                 eval_llm_model=eval_llm_model,
                 memory_strategy=getattr(self.args, 'memory_strategy', 'none'),
-                window_size=getattr(self.args, 'window_size', 5)
+                window_size=getattr(self.args, 'window_size', 5), 
+                fix_known_bugs=getattr(self.args, 'fix_known_bugs', False)
             )
 
             # Load the latest guiding prompt from saved history if available and if update is enabled
@@ -274,7 +275,8 @@ class JitRLAgent:
                 if isinstance(option_data, dict) and option_data.get('action', '') == action:
                     found = True
                     break
-            if not found:
+            valid_now = (info or {}).get('valid', [])
+            if not found and not (getattr(self.args, 'fix_known_bugs', False) and action not in valid_now):
                 rewards = action_rewards[action]
                 if len(rewards) >= 1 and sum(rewards) / len(rewards) > 0:
                     if options_with_logits:
