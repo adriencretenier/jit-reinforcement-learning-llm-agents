@@ -1,4 +1,10 @@
 import textworld
+import re
+
+def clean(text):
+    text = text.rsplit("\n>", 1)[0]                                       
+    lines = [l for l in text.splitlines() if re.search(r"[A-Za-z]", l)]   
+    return "\n".join(l.strip() for l in lines).strip()                    
 
 class TextWorldEnv:
     def __init__(self, game_file, step_limit):
@@ -27,7 +33,7 @@ class TextWorldEnv:
         state = self.env.reset()
         self.steps = 0 
         self.prev_score = 0
-        ob = state.feedback.lower()
+        ob = clean(state.feedback).lower()
         return ob, self._make_info(state)
 
     def step(self, action):
@@ -39,7 +45,7 @@ class TextWorldEnv:
         if self.steps >= self.step_limit:     
             done = True
 
-        ob = state.feedback.lower()
+        ob = clean(state.feedback).lower()
         info = self._make_info(state)
         return ob, reward, done, info   
 
