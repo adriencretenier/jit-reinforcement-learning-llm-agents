@@ -86,8 +86,8 @@ def build_game(key_chest, trap_chest, path):
     return textworld.generator.compile_game(game, opts), walkthrough
 
 
-game_A, walk_A = build_game("blue", "green", "./games/vault_A.z8") # key in blue, trap in green
-game_B, walk_B = build_game("red",  "blue",  "./games/vault_B.z8") # key in red, trap in blue
+game_A, walk_A = build_game("blue", "green", "./TextWorld/vault_A.z8") # key in blue, trap in green
+game_B, walk_B = build_game("red",  "blue",  "./TextWorld/vault_B.z8") # key in red, trap in blue
 
 
 def trace(game, commands):
