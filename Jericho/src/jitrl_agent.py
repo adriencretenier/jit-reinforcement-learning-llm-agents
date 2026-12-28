@@ -55,8 +55,9 @@ class JitRLAgent:
 
         # Bloc 2: drift detector for the "adwin_reset" strategy
         self.memory_strategy = getattr(self.args, 'memory_strategy', 'none')
-        if self.memory_strategy in ('adwin_reset', 'adwin_archive'):
+        if self.memory_strategy in ('adwin_reset', 'adwin_archive', 'adwin_archive_v2'):
             self.adwin = drift.ADWIN(delta=getattr(self.args, 'adwin_delta', 0.002), clock=1)
+        self.error_log = []
 
         # Simple loop detection buffer for scores
         self._recent_scores = []
@@ -99,6 +100,22 @@ class JitRLAgent:
         if self.enable_cross_mem and self.cross_mem:
             self.cross_mem.save_guiding_prompt(self.guiding_prompt)
 
+    def _games_after_change_point(self):
+        """Bloc 2 (archive v2): estimate where the errors changed level since the last alarm.
+        Returns the set of games after that point."""
+        log = self.error_log                     # list of (game number, error)
+        n = len(log)
+        if n < 10:                               # too few errors: keep only the last game
+            return {log[-1][0]} if log else {self.cross_mem.current_episode_number}
+        best_k, best_stat = None, -1.0
+        for k in range(5, n - 4):                # at least 5 errors on each side
+            before = [e for _, e in log[:k]]
+            after = [e for _, e in log[k:]]
+            stat = abs(sum(before) / k - sum(after) / (n - k)) * ((k * (n - k) / n) ** 0.5)
+            if stat > best_stat:
+                best_k, best_stat = k, stat
+        return {g for g, _ in log[best_k:]}
+
     def end_episode(self, state, score):
         """
         End an episode: update the current node's score and game history.
@@ -122,9 +139,10 @@ class JitRLAgent:
                 )
 
             # Bloc 2: ADWIN (reset or archive)
-            if self.memory_strategy in ('adwin_reset', 'adwin_archive') and real_returns:
+            if self.memory_strategy in ('adwin_reset', 'adwin_archive', 'adwin_archive_v2') and real_returns:
                 errors = [abs(g - p) for g, p in zip(real_returns, self.current_predictions) if p is not None]
                 drift_found = False
+                self.error_log += [(self.cross_mem.current_episode_number, e) for e in errors]
                 for e in errors:
                     self.adwin.update(e)
                     if self.adwin.drift_detected:
@@ -156,6 +174,30 @@ class JitRLAgent:
                     self.cross_mem.active_regime = best
                     self.cross_mem.move_episode_to_regime(last_ep, best)
                     print(f"[ARCHIVE] errors per regime {scores} -> active regime = {best}")
+
+                if drift_found and self.memory_strategy == 'adwin_archive_v2':
+                    new_games = self._games_after_change_point()      # games after the change
+                    first_new = min(new_games)
+                    steps = self.cross_mem.episode_step_returns(new_games)   # (action, real return)
+                    new_regime = max(self.cross_mem.regimes()) + 1
+                    candidates = [new_regime] + self.cross_mem.regimes()
+
+                    def regime_error(r):
+                        errs = []
+                        for a, g in steps:
+                            v = None if r == new_regime else self.cross_mem.regime_action_value(r, a, first_new)
+                            errs.append(abs(g - (v if v is not None else 0)))
+                        return sum(errs) / len(errs)
+
+                    scores = {r: round(regime_error(r), 3) for r in candidates}
+                    best = min(candidates, key=lambda r: scores[r])
+                    self.cross_mem.active_regime = best
+                    for ep in new_games:
+                        self.cross_mem.move_episode_to_regime(ep, best)
+                    print(f"[ARCHIVE v2] change point before game {first_new}, games {sorted(new_games)} "
+                          f"| errors per regime {scores} -> active regime = {best}")
+                if drift_found:
+                    self.error_log = []      # start a new error history after each alarm
 
             # Generate prompt update recommendation based on the episode
             if self.enable_cross_mem and self.update_guiding_prompt:

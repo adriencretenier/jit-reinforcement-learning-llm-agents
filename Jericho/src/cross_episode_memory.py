@@ -161,6 +161,16 @@ class CrossEpisodeMemory:
                 values.append(sum(self.gamma ** u * r for u, r in enumerate(rewards)))
         return sum(values) / len(values) if values else None
 
+    def episode_step_returns(self, episodes):
+        """Bloc 2 (archive v2): (action, real return) for every step of the given games."""
+        out = []
+        for m in self.step_metadata:
+            if m.get('episode_number') in episodes:
+                rewards = m.get('future_rewards', [])
+                out.append((m.get('step_data', {}).get('action'),
+                            sum(self.gamma ** u * r for u, r in enumerate(rewards))))
+        return out
+
     def move_episode_to_regime(self, episode_number, regime):
         """Give the memories of one game a new regime label."""
         for m in self.step_metadata:
@@ -456,7 +466,7 @@ class CrossEpisodeMemory:
                 if metadata.get('episode_number', 0) <= self.current_episode_number - self.window_size:
                     continue
             # ADWIN Archive: only look at memories of the active regime
-            if self.memory_strategy == 'adwin_archive':
+            if self.memory_strategy in ('adwin_archive', 'adwin_archive_v2'):
                 if metadata.get('regime', 0) != self.active_regime:
                     continue
             step_data = metadata.get('step_data', {})
