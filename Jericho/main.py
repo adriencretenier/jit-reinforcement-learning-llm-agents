@@ -20,8 +20,8 @@ def parse_args():
     parser.add_argument('--window_size', type=int, default=5,
                         help='For "window": number of recent episodes kept in memory.')
     parser.add_argument('--fix_known_bugs', default=False, action=argparse.BooleanOptionalAction,
-                        help='Bloc 2: fix 3 bugs found in the authors\' code (invalid memory actions, '
-                             '-10 penalty overwritten, winning step dropped). Off = original code.')
+                            help='Bloc 2: fix 5 bugs (invalid memory actions, -10 penalty, winning step, return formula, '
+                            'invalid LLM options). Off = original code.')
     parser.add_argument('--adwin_delta', type=float, default=0.002,
                         help='Bloc 2: ADWIN sensitivity (River default). Fixed in advance, not tuned.')
     # Game

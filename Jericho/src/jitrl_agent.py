@@ -814,6 +814,12 @@ KEY RULES:
             full_response = ""
             options_with_logits = {}
             action_text = "look" # Default action
+
+        if getattr(self.args, 'fix_known_bugs', False) and info and info.get('valid'):
+            valid_now = set(info['valid'])
+            kept = {i: o for i, o in options_with_logits.items() if o['action'].strip() in valid_now}
+            if kept:
+                options_with_logits = kept
         updated_options_with_logits = self.update_scores(state_node, options_with_logits, k=self.args.retrieval_top_k, r=self.args.retrieval_threshold, memory_text=memory_text, info=info)
         if updated_options_with_logits.items():
             best_corrected_option = max(updated_options_with_logits.items(), key=lambda x: x[1].get('corrected_logprob', float('-inf')))
