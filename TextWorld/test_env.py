@@ -31,3 +31,11 @@ print("OPENING TEXT:", repr(ob))
 run(GAME_A, walk_A, 18, "A: winning path")
 run(GAME_A, ["open red chest"], 18, "A: trap")
 run(GAME_A, ["look"] * 5, 3, "A: step limit 3")
+
+env = TextWorldEnv(GAME_A, 18)
+env.reset()
+_, _, _, info = env.step("open green chest")
+print("after green (empty):", info["valid"])          # expected: open blue/red chest still there
+env.step("open blue chest")
+_, _, _, info = env.step("take store key from blue chest")
+print("after taking the key:", info["valid"])         # expected: no open/close ... chest

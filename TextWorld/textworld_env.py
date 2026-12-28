@@ -1,5 +1,7 @@
 import textworld
 import re
+USEFUL_VERBS = ("open ", "take ", "unlock ", "go ")
+
 
 def clean(text):
     text = text.rsplit("\n>", 1)[0]                                       
@@ -12,6 +14,8 @@ class TextWorldEnv:
         self.step_limit = step_limit
         self.steps = 0 
         self.prev_score = 0
+        self.chest_opened = False
+        self.cabinet_opened = False
 
         self.infos = textworld.EnvInfos(
             admissible_commands=True,   # the valid actions
@@ -22,9 +26,13 @@ class TextWorldEnv:
         self.env = textworld.start(game_file, self.infos)
 
     def _make_info(self, state):
+        valid = [a for a in (state.admissible_commands or []) if a.startswith(USEFUL_VERBS)]
+        if self.chest_opened:      # store key taken: no more chest actions
+            valid = [a for a in valid if not (a.startswith("open ") and a.endswith(" chest"))]
+        if self.cabinet_opened:    # gate key taken: no more cabinet actions
+            valid = [a for a in valid if not (a.startswith("open ") and a.endswith(" cabinet"))]
         return {
-            "valid": [a for a in (state.admissible_commands or [])
-                      if not a.startswith(("look", "inventory", "examine"))],
+            "valid": valid,
             "inv":   state.inventory.lower(),
             "look":  state.description.lower(),
             "score": state.score,
@@ -38,6 +46,11 @@ class TextWorldEnv:
         return ob, self._make_info(state)
 
     def step(self, action):
+        a = action.strip().lower()
+        if a.startswith("take store key"):
+            self.chest_opened = True       # key taken: chests no longer useful
+        if a.startswith("take gate key"):
+            self.cabinet_opened = True
         state, score, done = self.env.step(action)
         self.steps += 1
         reward = score - self.prev_score
