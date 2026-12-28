@@ -15,7 +15,7 @@ def parse_args():
     # TextWorld drift experiment (our contribution)
     parser.add_argument('--tw_schedule', type=str, default=None, help='TextWorld mode, e.g. "A:15,B:15,A:15". If empty, Jericho is used as before.')
     parser.add_argument('--memory_strategy', type=str, default='none',
-                        choices=['none', 'window', 'adwin_reset'],      
+                        choices=['none', 'window', 'adwin_reset', 'adwin_archive'],      
                         help='Bloc 2: how memory forgets. "none" = original JitRL.')
     parser.add_argument('--window_size', type=int, default=5,
                         help='For "window": number of recent episodes kept in memory.')

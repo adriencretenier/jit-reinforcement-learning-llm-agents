@@ -55,7 +55,7 @@ class JitRLAgent:
 
         # Bloc 2: drift detector for the "adwin_reset" strategy
         self.memory_strategy = getattr(self.args, 'memory_strategy', 'none')
-        if self.memory_strategy == 'adwin_reset':
+        if self.memory_strategy in ('adwin_reset', 'adwin_archive'):
             self.adwin = drift.ADWIN(delta=getattr(self.args, 'adwin_delta', 0.002), clock=1)
 
         # Simple loop detection buffer for scores
@@ -121,8 +121,8 @@ class JitRLAgent:
                     success=success
                 )
 
-            # Bloc 2: ADWIN + reset
-            if self.memory_strategy == 'adwin_reset' and real_returns:
+            # Bloc 2: ADWIN (reset or archive)
+            if self.memory_strategy in ('adwin_reset', 'adwin_archive') and real_returns:
                 errors = [abs(g - p) for g, p in zip(real_returns, self.current_predictions) if p is not None]
                 drift_found = False
                 for e in errors:
@@ -132,9 +132,30 @@ class JitRLAgent:
                 mean_err = sum(errors) / len(errors) if errors else 0
                 print(f"[ADWIN] episode {self.cross_mem.current_episode_number}: "
                       f"{len(errors)} errors, mean {mean_err:.2f}, drift={drift_found}")
-                if drift_found:
+
+                if drift_found and self.memory_strategy == 'adwin_reset':
                     self.cross_mem.clear_vector_database(save_to_disk=False)
                     print("[ADWIN] drift detected -> memory cleared")
+
+                if drift_found and self.memory_strategy == 'adwin_archive':
+                    last_ep = self.cross_mem.current_episode_number
+                    actions = [h["action"] for h in self.game_history]
+                    new_regime = max(self.cross_mem.regimes()) + 1
+                    candidates = [new_regime] + self.cross_mem.regimes()
+
+                    def regime_error(r):
+                        # how wrong this regime's guesses would have been on the last game
+                        errs = []
+                        for a, g in zip(actions, real_returns):
+                            v = None if r == new_regime else self.cross_mem.regime_action_value(r, a, last_ep)
+                            errs.append(abs(g - (v if v is not None else 0)))
+                        return sum(errs) / len(errs)
+
+                    scores = {r: regime_error(r) for r in candidates}
+                    best = min(candidates, key=lambda r: scores[r])
+                    self.cross_mem.active_regime = best
+                    self.cross_mem.move_episode_to_regime(last_ep, best)
+                    print(f"[ARCHIVE] errors per regime {scores} -> active regime = {best}")
 
             # Generate prompt update recommendation based on the episode
             if self.enable_cross_mem and self.update_guiding_prompt:
