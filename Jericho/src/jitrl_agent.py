@@ -5,6 +5,7 @@ import time
 from .openai_helpers import chat_completion_with_retries
 from .cross_episode_memory import CrossEpisodeMemory
 from .utils import generate_trajectory_summary, generate_history_summary
+from river import drift
 
 class JitRLAgent:
     def __init__(self, args, guiding_prompt: str = None):
@@ -52,9 +53,14 @@ class JitRLAgent:
             self.cross_mem_dir = None
             self.cross_mem = None
 
+        # Bloc 2: drift detector for the "adwin_reset" strategy
+        self.memory_strategy = getattr(self.args, 'memory_strategy', 'none')
+        if self.memory_strategy == 'adwin_reset':
+            self.adwin = drift.ADWIN(delta=getattr(self.args, 'adwin_delta', 0.002), clock=1)
 
         # Simple loop detection buffer for scores
         self._recent_scores = []
+
     def add_to_memory(self, state, response):
         memory_entry = {"state": state, "response": response}
         self.memory.append(memory_entry)
@@ -85,6 +91,7 @@ class JitRLAgent:
         """
         self.memory = []
         self.game_history = []
+        self.current_predictions = [] # ADWIN memory of guess at each step
         self._recent_scores = []
         print(f"Using initial prompt: '{self.guiding_prompt}'")
 
@@ -107,12 +114,27 @@ class JitRLAgent:
         if self.game_history:
             # Determine if episode was successful (score > 0 or won)
             success = self._detect_victory_from_observation(state)
-            self.cross_mem.add_episode(
+            real_returns = self.cross_mem.add_episode(
                     game_history=self.game_history,
                     state=state,
                     final_score=score,
                     success=success
                 )
+
+            # Bloc 2: ADWIN + reset
+            if self.memory_strategy == 'adwin_reset' and real_returns:
+                errors = [abs(g - p) for g, p in zip(real_returns, self.current_predictions) if p is not None]
+                drift_found = False
+                for e in errors:
+                    self.adwin.update(e)
+                    if self.adwin.drift_detected:
+                        drift_found = True
+                mean_err = sum(errors) / len(errors) if errors else 0
+                print(f"[ADWIN] episode {self.cross_mem.current_episode_number}: "
+                      f"{len(errors)} errors, mean {mean_err:.2f}, drift={drift_found}")
+                if drift_found:
+                    self.cross_mem.clear_vector_database(save_to_disk=False)
+                    print("[ADWIN] drift detected -> memory cleared")
 
             # Generate prompt update recommendation based on the episode
             if self.enable_cross_mem and self.update_guiding_prompt:
@@ -137,8 +159,8 @@ class JitRLAgent:
                 else:
                     print("\nGuiding prompt remains unchanged.\n")
             elif self.enable_cross_mem and not self.update_guiding_prompt:
-                print("\n[INFO] Guiding prompt update is disabled. Skipping prompt update.\n")    
-    
+                print("\n[INFO] Guiding prompt update is disabled. Skipping prompt update.\n")
+
     def calculate_exploration_probability(self, nearest_trajectories, action_rewards):
         """
         Calculate adaptive exploration probability based on the existence of stable high-reward actions.
@@ -396,6 +418,7 @@ class JitRLAgent:
                         'normalized_advantage': normalized_advantage,
                         'corrected_logprob': corrected_logprob,
                         'avg_reward': avg_reward,
+                        'n_samples': len(action_rewards.get(action, [])),
                         'raw_advantage': raw_advantage,
                         'token': option_data.get('token', ''),
                         'normalized_prob': option_data.get('normalized_prob', 0)
@@ -775,6 +798,11 @@ KEY RULES:
             best_corrected_option = max(updated_options_with_logits.items(), key=lambda x: x[1].get('corrected_logprob', float('-inf')))
             best_option_num, best_option_data = best_corrected_option
             action_text = best_option_data['action']
+        # Fill memory of guesses at each step, none if it is an exploration step. 
+        prediction = None
+        if updated_options_with_logits.items() and best_option_data.get('n_samples', 0) > 0:
+            prediction = best_option_data['avg_reward']
+        self.current_predictions.append(prediction)
         # self.add_to_memory(state_node.state, full_response)
         self._add_to_game_history(state_node.state, action_text, full_response)
 

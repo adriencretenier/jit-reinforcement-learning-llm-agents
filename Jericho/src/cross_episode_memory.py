@@ -645,6 +645,12 @@ class CrossEpisodeMemory:
         # Save vector database to disk
         self._save_vector_database()
         self.step_context_cache = []
+        # Store actual discounted return of each step for ADWIN 
+        values = [s['llm_step_score'] if s['llm_step_score'] != 0 else s['reward']
+                  for s in episode['steps']]
+        real_returns = [sum(self.gamma ** (u - t) * values[u] for u in range(t, len(values)))
+                        for t in range(len(values))]
+        return real_returns
 
     def load_episodes(self) -> List[Dict[str, Any]]:
         """Load all stored episodes."""

@@ -9,3 +9,4 @@ numpy==2.4.6
 faiss-cpu==1.16.1
 python-dotenv==1.2.4
 matplotlib
+river
