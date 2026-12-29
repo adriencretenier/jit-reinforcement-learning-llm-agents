@@ -45,14 +45,14 @@ def main():
     data = {m: load(game, m) for m, _, _ in METHODS}
     if not all(data.values()):
         sys.exit(f"Missing results for {game} in output/.")
-    two = len(data["jitrl"]) > 1
+    twice = [name for m, name, _ in METHODS if len(data[m]) > 1]
     n = len(data["jitrl"][0])
     assert all(len(s) == n for runs in data.values() for s in runs), "unfinished run"
 
     Path("figures").mkdir(exist_ok=True)
     with open(f"figures/{game}_scores.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["episode"] + [f"{m}_run{i}" if two else m for m, runs in data.items() for i in range(1, len(runs) + 1)])
+        w.writerow(["episode"] + [f"{m}_run{i}" if len(runs) > 1 else m for m, runs in data.items() for i in range(1, len(runs) + 1)])
         w.writerows([i + 1] + [s[i] for runs in data.values() for s in runs] for i in range(n))
 
     fig, ax = plt.subplots(figsize=(8, 4.6), dpi=200)
@@ -92,7 +92,8 @@ def main():
     ax.spines["bottom"].set_color("#c2c2c2")
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, frameon=False, fontsize=9)
     fig.text(0.01, 0.005, f"Dots: score of each episode. Lines: mean of the last {WINDOW} episodes. Qwen3-32B, "
-             + ("average of two runs per method." if two else "one run per method."), fontsize=7.5, color=GRAY)
+             + ("one run per method." if not twice else "average of two runs per method." if len(twice) == len(METHODS)
+                else f"one run per method (average of two for {', '.join(twice)})."), fontsize=7.5, color=GRAY)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(f"figures/{game}.png")
 
