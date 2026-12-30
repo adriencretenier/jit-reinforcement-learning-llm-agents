@@ -128,14 +128,30 @@ We use Qwen3-32B because the paper's main model, Gemini 2.5 Flash, is no longer 
 
 ## Results so far
 
-Average score over 50 episodes, one run per method:
+Average score over 50 episodes. Two values = two independent runs.
 
 | Method | Library | Zork 1 | Zork 3 |
 |---|---|---|---|
-| Static | 15.7 | | |
-| AWM | 11.2 | | |
-| **JitRL** | **22.0** | | |
+| Static | 15.7 / 16.2 | 7.4 | 1.70 / 1.80 |
+| AWM | 11.2 / 3.6 | 0.0 / 1.5 | 2.00 / 0.06 |
+| **JitRL** | **22.0 / 20.1** | **15.8** | **1.16 / 1.08** |
 | *JitRL in the paper (Qwen3-32B)* | *20.8* | *42.1* | *2.3* |
+
+JitRL matches the paper on Library. On Zork 1 it gets twice the score of Static, but stays far below the paper. On Zork 3 it is below Static.
+
+### Zork 3 without the exploration bonus
+
+On Zork 3, JitRL often drops or turns off its lamp and dies in the dark. We tested it without the exploration bonus (`--exploration_alpha 0` instead of 5), with all other settings unchanged:
+
+| Zork 3 | Run 1 | Run 2 | Average |
+|---|---|---|---|
+| Static | 1.70 | 1.80 | 1.75 |
+| JitRL (bonus = 5) | 1.16 | 1.08 | 1.12 |
+| **JitRL without the bonus** | **1.46** | **1.84** | **1.65** |
+
+![Zork 3 with and without the exploration bonus](Jericho/figures/zork3_no_bonus.png)
+
+To run it, add `--exploration_alpha 0` to the JitRL command and use another `--output_path`, such as `output/zork3_jitrl_alpha0`.
 
 ## Author
 
