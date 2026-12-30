@@ -1,12 +1,12 @@
-"""Bloc 2 round 2: turn logs/r2_*.txt into one table, one row per game. Run from Jericho/."""
+"""Bloc 2, drift experiment: turn logs/drift_*.txt into one table, one row per game. Run from Jericho/."""
 import re, glob, csv, os
 from pathlib import Path
-OUT = Path("../TextWorld/round2"); OUT.mkdir(exist_ok=True)
+OUT = Path("../TextWorld/results"); OUT.mkdir(exist_ok=True)
 RULES = {"A": ("blue", "red"), "B": ("red", "blue")}   # (key chest, trap chest)
 def phase(g): return "A1" if g <= 15 else ("B" if g <= 30 else "A2")
 rows = []
-for path in sorted(glob.glob("logs/r2_*.txt")):
-    m = re.match(r"r2_(.+)_seed(\d+)\.txt", os.path.basename(path)); strat, seed = m.group(1), int(m.group(2))
+for path in sorted(glob.glob("logs/drift_*.txt")):
+    m = re.match(r"drift_(.+)_seed(\d+)\.txt", os.path.basename(path)); strat, seed = m.group(1), int(m.group(2))
     actions, game = [], 0
     alarms = []
     for line in open(path, errors="ignore"):
@@ -25,6 +25,6 @@ for path in sorted(glob.glob("logs/r2_*.txt")):
                 key_before_trap=(int(kt[0] == key) if kt else ""), cabinet_trap=int("open right cabinet" in actions),
                 steps=len(actions), alarm=int(g in alarms)))
             actions = []
-with open(OUT / "round2_games.csv", "w", newline="") as f:
+with open(OUT / "games.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
 print(len(rows))

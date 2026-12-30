@@ -1,17 +1,19 @@
-"""Free test of the adwin_archive code: forces ONE ADWIN alarm, at the first game from game 5 on
+"""Free test of the adwin_archive_v2 code: forces ONE ADWIN alarm, at the first game from game 5 on
 that produces at least one prediction error (a game with no error cannot raise an alarm).
 
 Usage, from Jericho/:
     python ../TextWorld/test_archive.py
 
-Expected: one [ARCHIVE] line (game 5 or a bit later), then retrieval only uses the games
-from that point on, not the earlier ones.
+Expected: one [ARCHIVE v2] line (game 5 or a bit later) with the change point, the games after it,
+the error of each regime and the regime chosen (the one with the lowest error). Then:
+- new regime chosen (1): retrieval only uses the games from the change point on;
+- old regime kept (0): retrieval still uses all the games.
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Jericho"))
-sys.argv = sys.argv[:1] + ["--tw_schedule", "A:5,B:5", "--fix_known_bugs", "--memory_strategy", "adwin_archive"]
+sys.argv = sys.argv[:1] + ["--tw_schedule", "A:5,B:5", "--fix_known_bugs", "--memory_strategy", "adwin_archive_v2"]
 
 import river.drift  # noqa: E402  (must stay after sys.path.insert)
 

@@ -1,12 +1,12 @@
-"""Bloc 2 round 2: report figures from round2_games.csv, one PNG per figure.
-Run from Jericho/, after parse_round2.py. Output: ../TextWorld/round2/fig_*.png"""
+"""Bloc 2, drift experiment: report figures from games.csv, one PNG per figure.
+Run from Jericho/, after parse_results.py. Output: ../TextWorld/results/fig_*.png"""
 import os
 import numpy as np, pandas as pd, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-DATA = os.environ.get("R2_DIR", "../TextWorld/round2")
-d = pd.read_csv(f"{DATA}/round2_games.csv")
+DATA = os.environ.get("RESULTS_DIR", "../TextWorld/results")
+d = pd.read_csv(f"{DATA}/games.csv")
 ORDER = ["none", "window", "adwin_reset", "adwin_archive_v2"]
 LABEL = {"none": "original", "window": "window", "adwin_reset": "ADWIN + reset", "adwin_archive_v2": "ADWIN + archive"}
 COL = {"none": "#257de0", "window": "#f47230", "adwin_reset": "#00b894", "adwin_archive_v2": "#f2a600"}

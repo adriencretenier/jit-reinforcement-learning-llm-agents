@@ -1,4 +1,4 @@
-"""Bloc 2, round 2: live dashboard in the terminal. Read-only: it only reads logs/r2_*.txt.
+"""Bloc 2, drift experiment: live dashboard in the terminal. Read-only: it only reads logs/drift_*.txt.
 Usage, from Jericho/:   python ../TextWorld/live_dashboard.py        (Ctrl+C to quit)
 """
 import glob
@@ -47,14 +47,14 @@ def pct(values):
 
 def draw():
     print("\033[2J\033[H", end="")   # clear the screen
-    print(f"{BOLD}Bloc 2 round 2   {time.strftime('%H:%M:%S')}   (refresh every {REFRESH}s){END}")
+    print(f"{BOLD}Bloc 2 drift experiment   {time.strftime('%H:%M:%S')}   (refresh every {REFRESH}s){END}")
     print(f"{GREY}score = mean per phase (max 5) | right = right chest opened first | "
           f"drift at game 16, back to A at 31{END}\n")
     head = f"{'run':<24}{'progress':<22}{'score A1  B   A2':<20}{'right A1  B   A2':<20}{'alarms':<16}err"
     print(BOLD + head + END)
     total_done = 0
     for strat in STRATS:
-        for path in sorted(glob.glob(f"logs/r2_{strat}_seed*.txt")):
+        for path in sorted(glob.glob(f"logs/drift_{strat}_seed*.txt")):
             games, alarms, errors = parse(path)
             done = len(games)
             total_done += done
@@ -69,7 +69,7 @@ def draw():
             sc = " ".join(cell(scores.get(p, [])) for p in ("A1", "B", "A2"))
             rt = " ".join(pct(right.get(p, [])) for p in ("A1", "B", "A2"))
             al = ",".join(map(str, alarms)) or "-"
-            name = Path(path).stem.replace("r2_", "")
+            name = Path(path).stem.replace("drift_", "")
             color = GREEN if done == N_GAMES else ""
             err = f"{RED}{errors}{END}" if errors else "0"
             print(f"{color}{name:<24}{END}{prog:<22}{sc:<20}{rt:<20}{al:<16}{err}")

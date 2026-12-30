@@ -225,3 +225,5 @@ __marimo__/
 __pycache__/
 Jericho/output/
 Jericho/logs/
+.DS_Store
+TextWorld/*.ni
