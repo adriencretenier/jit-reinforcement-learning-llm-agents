@@ -10,6 +10,12 @@ from .jitrl_agent import JitRLAgent
 from .naive_agent import NaiveAgent
 from .awm_agent import AWMAgent
 from .env import JerichoEnv
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]    # evaluation.py → src → Jericho → repo
+sys.path.append(str(REPO_ROOT / "TextWorld"))      # let Python search in TextWorld/
+from textworld_env import TextWorldEnv, parse_schedule
 
 class StateNode:
     def __init__(self, state, reward=0.0):
@@ -23,11 +29,25 @@ class GameEvaluator:
         self.args = args
         self.base_output_path = os.path.join(self.args.output_path, self.args.game_name)
         os.makedirs(self.base_output_path, exist_ok=True)
+        if self.args.agent_type == 'jitrl' and getattr(self.args, 'enable_cross_mem', True):
+            model_slug = self.args.llm_model.replace('/', '_').replace('\\', '_')
+            mem_file = os.path.join(self.base_output_path, self.args.agent_type, model_slug, 'episodes.jsonl')
+            if os.path.exists(mem_file):
+                raise SystemExit(f"A memory from a previous run already exists:\n  {mem_file}\n"
+                                 f"Use a new --output_path for each run.")
         if self.args.seed is None:
             self.args.seed = random.randint(0, 100000)
         np.random.seed(self.args.seed)
         random.seed(self.args.seed)
-        self.args.rom_path = os.path.join(self.args.rom_path, utils.game_file(self.args.game_name))
+        # TextWorld Mode: 
+        if self.args.tw_schedule:                                 
+            game_files = {"A": str(REPO_ROOT / "TextWorld" / "vault_A.z8"),
+                        "B": str(REPO_ROOT / "TextWorld" / "vault_B.z8")}
+            self.schedule = parse_schedule(self.args.tw_schedule, game_files)
+            self.args.eval_runs = len(self.schedule)  
+        # Jericho mode fallback              
+        else:                                                       
+            self.args.rom_path = os.path.join(self.args.rom_path, utils.game_file(self.args.game_name))
     
     def run_evaluation(self) -> Dict[str, Any]:
 
@@ -98,15 +118,23 @@ class GameEvaluator:
 
         episode_specific_seed = self.args.seed + episode_num if self.args.seed is not None else random.randint(0, 1000000)
 
-        env = JerichoEnv(rom_path=self.args.rom_path,
-                        seed=episode_specific_seed, 
-                        step_limit=self.args.env_step_limit)
+        # TextWorld mode
+        if self.args.tw_schedule:                                 
+            game_file = self.schedule[episode_num]                
+            env = TextWorldEnv(game_file, step_limit=self.args.env_step_limit)
+        # Fallback to Jericho
+        else:                                                     
+            env = JerichoEnv(rom_path=self.args.rom_path,
+                            seed=episode_specific_seed,
+                            step_limit=self.args.env_step_limit)
 
         ob, info = env.reset()
         score = info['score']
         
         with open(log_file_path, 'w', encoding='utf-8') as output:
-            output.write(f"Game: {self.args.game_name}, Model: {self.args.llm_model}, Episode: {episode_num}, Seed for episode: {episode_specific_seed}\n")
+            output.write(f"Game: {self.args.game_name}, Model: {self.args.llm_model}, Episode: {episode_num}, "
+                        f"Seed for episode: {episode_specific_seed}, "
+                        f"Game file: {game_file if self.args.tw_schedule else self.args.rom_path}\n")            
             agent.start_episode()
             output.write(f"Guiding prompt: {agent.guiding_prompt}\n")
 

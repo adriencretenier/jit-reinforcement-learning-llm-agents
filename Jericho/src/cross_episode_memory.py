@@ -15,9 +15,13 @@ except ImportError:
 
 
 class CrossEpisodeMemory:
-    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002"):
+    def __init__(self, base_dir: str, gamma: float = 0.95, llm_model: str = "gpt-4", eval_llm_model: str = None, vector_dim: int = 1536, embedding_model: str = "openai/text-embedding-ada-002", memory_strategy: str = "none", window_size: int = 5, fix_known_bugs: bool = False):
         self.base_dir = base_dir
         self.gamma = gamma
+        self.memory_strategy = memory_strategy
+        self.fix_known_bugs = fix_known_bugs
+        self.window_size = window_size  # Window strategy 
+        self.active_regime = 0          # ADWIN + Archive record of active regime
         self.llm_model = llm_model
         self.eval_llm_model = eval_llm_model or llm_model  # Use eval_llm_model if provided, otherwise use llm_model
         self.vector_dim = vector_dim
@@ -139,6 +143,40 @@ class CrossEpisodeMemory:
             print("✓ Empty database saved to disk")
 
         print("Vector database and prompt history cleared successfully!")
+
+    # Helpers for the adwin_archive strategy 
+    def regimes(self):
+        """List of the regime labels that exist in memory."""
+        return sorted({m.get('regime', 0) for m in self.step_metadata})
+
+    def regime_action_value(self, regime, action, before_episode):
+        """Average return of `action` in `regime`, using only games before `before_episode`.
+        Returns None if the action was never seen in that regime."""
+        values = []
+        for m in self.step_metadata:
+            if (m.get('regime', 0) == regime
+                    and m.get('episode_number', 0) < before_episode
+                    and m.get('step_data', {}).get('action') == action):
+                rewards = m.get('future_rewards', [])
+                values.append(sum(self.gamma ** u * r for u, r in enumerate(rewards)))
+        return sum(values) / len(values) if values else None
+
+    def episode_step_returns(self, episodes):
+        """Bloc 2 (archive v2): (action, real return) for every step of the given games."""
+        out = []
+        for m in self.step_metadata:
+            if m.get('episode_number') in episodes:
+                rewards = m.get('future_rewards', [])
+                out.append((m.get('step_data', {}).get('action'),
+                            sum(self.gamma ** u * r for u, r in enumerate(rewards))))
+        return out
+
+    def move_episode_to_regime(self, episode_number, regime):
+        """Give the memories of one game a new regime label."""
+        for m in self.step_metadata:
+            if m.get('episode_number') == episode_number:
+                m['regime'] = regime
+        self._save_vector_database()
     
     def get_vector_database_stats(self) -> Dict[str, Any]:
         """
@@ -271,7 +309,8 @@ class CrossEpisodeMemory:
             'episode_success': episode_data.get('success'),
             'trajectory_context': trajectory_context,
             'current_env_info': current_env_info,  # Store current environment info
-            'future_rewards': future_rewards  # Store reward sequence for flexible discounting
+            'future_rewards': future_rewards,  # Store reward sequence for flexible discounting
+            'regime': self.active_regime, # Record the regime this memory belongs to (ADWIN Archive)
         }
 
         # Add vectors to dual Faiss indexes
@@ -422,6 +461,14 @@ class CrossEpisodeMemory:
 
 
             metadata = self.step_metadata[idx]
+            # Sliding window: ignore memories older than the last W episodes
+            if self.memory_strategy == 'window':
+                if metadata.get('episode_number', 0) <= self.current_episode_number - self.window_size:
+                    continue
+            # ADWIN Archive: only look at memories of the active regime
+            if self.memory_strategy in ('adwin_archive', 'adwin_archive_v2'):
+                if metadata.get('regime', 0) != self.active_regime:
+                    continue
             step_data = metadata.get('step_data', {})
             history_current_state = metadata.get('current_env_info', {})
             history_past_states = metadata.get('trajectory_context', [])
@@ -431,13 +478,16 @@ class CrossEpisodeMemory:
             sim1 = self._jaccard(query_history_tokens, history_tokens, ngram=1)
             similarity = sim1*0.3 + sim2*0.7
 
-            # Calculate discounted return using stored future rewards and current gamma
+             # Calculate discounted return using stored future rewards and current gamma
             future_rewards = metadata.get('future_rewards', [])
             discounted_return = 0.0
             for u, step_reward in enumerate(future_rewards):
                 llm_step_score = step_data.get('llm_step_score', 0)
                 discount = self.gamma ** u
-                discounted_return += discount * (step_reward if step_reward != 0 else llm_step_score)
+                if self.fix_known_bugs:
+                    discounted_return += discount * step_reward
+                else:
+                    discounted_return += discount * (step_reward if step_reward != 0 else llm_step_score)
                 # discounted_return += discount * (step_reward + llm_step_score)
 
             result = {
@@ -586,7 +636,7 @@ class CrossEpisodeMemory:
             delta_scores.append(delta)
             prev_score = current_score
 
-        num_steps = len(states) - 1 if success and len(states) > 0 else len(states)
+        num_steps = len(states) - 1 if success and len(states) > 0 and not self.fix_known_bugs else len(states)
 
         episode = {
             'timestamp': os.path.basename(self.base_dir),  # Use directory name as timestamp
@@ -623,7 +673,7 @@ class CrossEpisodeMemory:
             }
             episode['steps'].append(step)
 
-        if not success and episode['steps']:
+        if not success and episode['steps'] and not self.fix_known_bugs:
             episode['steps'][-1]['reward'] = -10
 
         # Store all steps in vector database after episode is complete
@@ -635,6 +685,12 @@ class CrossEpisodeMemory:
         # Save vector database to disk
         self._save_vector_database()
         self.step_context_cache = []
+        # Store actual discounted return of each step for ADWIN 
+        values = [s['llm_step_score'] if s['llm_step_score'] != 0 else s['reward']
+                  for s in episode['steps']]
+        real_returns = [sum(self.gamma ** (u - t) * values[u] for u in range(t, len(values)))
+                        for t in range(len(values))]
+        return real_returns
 
     def load_episodes(self) -> List[Dict[str, Any]]:
         """Load all stored episodes."""

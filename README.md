@@ -35,6 +35,7 @@ JitRL lets a deployed LLM agent keep improving **without any gradient update**. 
 │   ├── jericho-games/          # game files, provided by the authors
 │   ├── output/, logs/          # raw results, not committed
 │   └── figures/                # curves and scores per game
+├── TextWorld/                  # extension: drift game, wrapper, tests, launch and analysis scripts
 └── requirements.txt
 ```
 
@@ -109,6 +110,53 @@ grep "finished. Score" logs/${GAME}_*.txt
 grep -cE "^\[(TIMEOUT|EMPTY_RESPONSE)\]" logs/${GAME}_*.txt
 python plot_curves.py $GAME
 ```
+
+## Extension: JitRL under concept drift
+
+A TextWorld game whose winning rule changes during a run, and three memory strategies that let JitRL forget. Files are in `TextWorld/`; the strategies are in `Jericho/src/` (`cross_episode_memory.py`, `jitrl_agent.py`).
+
+**The game.** Three chests, two cabinets, a vault. Version A: key in the blue chest, red chest is a trap. Version B: the two are swapped. Everything else is identical. The compiled games (`vault_A.z8`, `vault_B.z8`) are committed; to rebuild them:
+
+```bash
+cd TextWorld && python vault_game.py && cd ..
+```
+
+**Free checks** (fake LLM, no API key, from `Jericho/`):
+
+```bash
+cd Jericho
+python ../TextWorld/fake_run.py --tw_schedule "A:3" --fix_known_bugs   # agent + memory
+python ../TextWorld/test_archive.py                                     # forced alarm, archive strategy
+```
+
+**New options of `main.py`:**
+
+| Option | Values |
+|---|---|
+| `--tw_schedule` | game sequence, e.g. `"A:15,B:15,A:15"` (switches to TextWorld) |
+| `--memory_strategy` | `none` (original), `window`, `adwin_reset`, `adwin_archive_v2` (ours) |
+| `--window_size` | episodes kept by `window` (default 5) |
+| `--adwin_delta` | ADWIN confidence (default 0.002) |
+| `--fix_known_bugs` | applies our 5 fixes to the authors' code (off = original behaviour) |
+
+**Experiment** (4 strategies × 5 seeds = 20 runs, about 2 h in parallel, from `Jericho/`):
+
+```bash
+zsh ../TextWorld/launch_drift.sh 1       # original + window
+zsh ../TextWorld/launch_drift.sh 2       # adwin_reset + adwin_archive_v2
+python ../TextWorld/live_dashboard.py    # optional: live progress, Ctrl+C to quit
+```
+
+`launch_drift.sh` is for macOS (it uses `caffeinate`); on Linux, remove `caffeinate -is` from the script.
+
+**Analysis** (once the 20 runs are finished):
+
+```bash
+python ../TextWorld/parse_results.py     # logs/drift_*.txt -> TextWorld/results/games.csv
+python ../TextWorld/plot_results.py      # figures -> TextWorld/results/fig_*.png
+```
+
+The table and figures used in the report are committed in `TextWorld/results/`.
 
 ## Settings
 
