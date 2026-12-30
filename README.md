@@ -29,7 +29,7 @@ JitRL lets a deployed LLM agent keep improving **without any gradient update**. 
 ```
 ├── Jericho/
 │   ├── main.py                 # entry point: one run = one method on one game
-│   ├── courbes.py              # score table and learning curves
+│   ├── plot_curves.py          # score table and learning curves
 │   ├── corrections_bloc0.py    # our fixes to the authors' code (already applied)
 │   ├── src/                    # agents (JitRL, AWM), memory, environment, LLM calls
 │   ├── jericho-games/          # game files, provided by the authors
@@ -107,7 +107,7 @@ Check progress, then draw the curves once the runs are finished:
 ```bash
 grep "finished. Score" logs/${GAME}_*.txt
 grep -cE "^\[(TIMEOUT|EMPTY_RESPONSE)\]" logs/${GAME}_*.txt
-python courbes.py $GAME
+python plot_curves.py $GAME
 ```
 
 ## Settings

@@ -55,28 +55,20 @@ def main():
         w.writerow(["episode"] + [f"{m}_run{i}" if len(runs) > 1 else m for m, runs in data.items() for i in range(1, len(runs) + 1)])
         w.writerows([i + 1] + [s[i] for runs in data.values() for s in runs] for i in range(n))
 
-    fig, ax = plt.subplots(figsize=(8, 4.6), dpi=200)
-    x, ends = range(1, n + 1), []
+    # Sized for one third of the page width in the report
+    plt.rcParams.update({"font.size": 7})
+    fig, ax = plt.subplots(figsize=(2.1, 1.9), dpi=300)
+    x = range(1, n + 1)
     for m, name, color in METHODS:
         for s in data[m]:
-            ax.scatter(x, s, s=12, color=color, alpha=0.35, linewidths=0, clip_on=False)
+            ax.scatter(x, s, s=4, color=color, alpha=0.35, linewidths=0, clip_on=False)
         line = smooth([mean(v) for v in zip(*data[m])])
-        ax.plot(x, line, color=color, linewidth=2, label=name, solid_capstyle="round")
-        ends.append([line[-1], name])
+        ax.plot(x, line, color=color, linewidth=1.3, label=name, solid_capstyle="round")
         print(f"{name:7} average {mean(mean(s) for s in data[m]):.2f}")
     paper = PAPER[game]
-    ax.axhline(paper, color=GRAY, linewidth=1, linestyle=(0, (4, 3)))
+    ax.axhline(paper, color=GRAY, linewidth=1, linestyle=(0, (4, 3)), label="JitRL, paper")
     everything = [v for runs in data.values() for s in runs for v in s]
     top, bottom = max(max(everything), paper) * 1.12, min(0, min(everything) * 1.2)
-
-    # Names at the end of the lines, moved apart when they overlap
-    ends.append([paper, f"JitRL, paper\n(average: {paper})"])
-    y = None
-    for value, name in sorted(ends):
-        y = value if y is None else max(value, y + (top - bottom) * 0.075)
-        ax.text(n + 1, y, name, va="center", fontsize=9, color=GRAY if "paper" in name else INK)
-        if "\n" in name:
-            y += (top - bottom) * 0.03
 
     ax.set_xlim(0, n + 0.5)
     ax.set_ylim(bottom, top)
@@ -90,12 +82,10 @@ def main():
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color("#c2c2c2")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, frameon=False, fontsize=9)
-    fig.text(0.01, 0.005, f"Dots: score of each episode. Lines: mean of the last {WINDOW} episodes. Qwen3-32B, "
-             + ("one run per method." if not twice else "average of two runs per method." if len(twice) == len(METHODS)
-                else f"one run per method (average of two for {', '.join(twice)})."), fontsize=7.5, color=GRAY)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2, frameon=False, fontsize=6)
+    fig.tight_layout()
     fig.savefig(f"figures/{game}.png")
+    fig.savefig(f"figures/{game}.pdf")
 
 
 if __name__ == "__main__":
