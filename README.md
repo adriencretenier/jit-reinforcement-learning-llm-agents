@@ -149,8 +149,6 @@ On Zork 3, JitRL often drops or turns off its lamp and dies in the dark. We test
 | JitRL (bonus = 5) | 1.16 | 1.08 | 1.12 |
 | **JitRL without the bonus** | **1.46** | **1.84** | **1.65** |
 
-![Zork 3 with and without the exploration bonus](Jericho/figures/zork3_no_bonus.png)
-
 To run it, add `--exploration_alpha 0` to the JitRL command and use another `--output_path`, such as `output/zork3_jitrl_alpha0`.
 
 ## Author
