@@ -1,28 +1,19 @@
-# Just-In-Time Reinforcement Learning — Reproduction & Extension
+# Just-In-Time Reinforcement Learning: Reproduction and Extension to Concept Drift
 
-> 🚧 **Work in progress** — final report and code due **January 2027**.
+Reproduction and extension of *Just-In-Time Reinforcement Learning: Continual Learning in LLM Agents Without Gradient Updates* (Li et al., ICML 2026), carried out as the research project of the Data Stream Processing course (MSc Data Science, École Polytechnique).
 
-Reproduction and extension of **"Just-In-Time Reinforcement Learning: Continual Learning in LLM Agents Without Gradient Updates"** (Li et al., ICML 2026), carried out as the research project of the *Data Stream Processing* course (MSc Data Science, École Polytechnique).
-
-- 📄 Paper: [ICML 2026 poster](https://icml.cc/virtual/2026/poster/61517)
-- 💻 Original code: [liushiliushi/JitRL](https://github.com/liushiliushi/JitRL), commit `143d221` (MIT license)
+- Paper: [ICML 2026 poster](https://icml.cc/virtual/2026/poster/61517)
+- Original code: [liushiliushi/JitRL](https://github.com/liushiliushi/JitRL), commit `143d221` (MIT license)
 
 ## The paper in one paragraph
 
-JitRL lets a deployed LLM agent keep improving **without any gradient update**. The agent stores past trajectories in a non-parametric memory, retrieves the relevant ones at decision time to estimate action advantages, and uses these estimates to re-weight the LLM's output logits. This update is the closed-form solution of a KL-constrained policy-optimization objective.
+JitRL lets a deployed LLM agent keep improving without any gradient update. The agent stores past trajectories in a non-parametric memory, retrieves the relevant ones at decision time to estimate action advantages, and uses these estimates to re-weight the LLM's output logits. This update is the closed-form solution of a KL-constrained policy-optimization objective.
 
-## Project goals
+## What this repository contains
 
-1. **Reproduce** the paper's experiments with the released code and compare our results with the reported ones on the same benchmarks.
-2. **Analyse** 1–2 limitations of the method from a streaming / online-learning perspective.
-3. **Extend** the method with a proposed fix for one of them, and evaluate it.
-
-## Status
-
-- [x] Paper study
-- [ ] Reproduction of the main results
-- [ ] Limitations & proposed extension
-- [ ] Final report (PDF)
+1. **Reproduction** of the paper's Jericho experiments (Library, Zork 1, Zork 3) with Qwen3-32B, against two baselines: the same agent without memory (Static) and Agent Workflow Memory (AWM).
+2. **Analysis** of the released code: the issues we found, the corrections we applied, and the effect of the exploration bonus on Zork 3.
+3. **Extension** to concept drift: a TextWorld game whose winning rule changes during a run, and three strategies that let the memory forget.
 
 ## Repository structure
 
@@ -30,12 +21,14 @@ JitRL lets a deployed LLM agent keep improving **without any gradient update**. 
 ├── Jericho/
 │   ├── main.py                 # entry point: one run = one method on one game
 │   ├── plot_curves.py          # score table and learning curves
+│   ├── plot_no_bonus.py        # Zork 3 with and without the exploration bonus
 │   ├── corrections_bloc0.py    # our fixes to the authors' code (already applied)
 │   ├── src/                    # agents (JitRL, AWM), memory, environment, LLM calls
 │   ├── jericho-games/          # game files, provided by the authors
-│   ├── output/, logs/          # raw results, not committed
+│   ├── output/                 # score summary of each run (raw logs are not committed)
 │   └── figures/                # curves and scores per game
 ├── TextWorld/                  # extension: drift game, wrapper, tests, launch and analysis scripts
+│   └── results/                # per-game table and figures of the drift experiment
 └── requirements.txt
 ```
 
@@ -50,7 +43,7 @@ conda activate jitrl
 pip install -r requirements.txt
 ```
 
-**On macOS**, run `xcode-select --install` instead of the `apt` line. Jericho mainly targets Linux: if it does not compile, use Docker, from the root of the repository:
+On macOS, run `xcode-select --install` instead of the `apt` line. Jericho mainly targets Linux: if it does not compile, use Docker, from the root of the repository:
 
 ```bash
 docker run -it --rm -v "$PWD":/app -w /app python:3.11 bash
@@ -74,9 +67,9 @@ All model calls go through [OpenRouter](https://openrouter.ai), which is a paid 
 OPENAI_API_KEY=your_openrouter_key
 ```
 
-The name is misleading, but the code expects the OpenRouter key there. No OpenAI key is needed. **Never commit this file**, and set a credit limit on the key.
+Despite its name, this variable holds the OpenRouter key; no OpenAI key is needed. Never commit this file, and set a credit limit on the key.
 
-## Running the experiments
+## Reproduction
 
 From the `Jericho/` folder. Start with a short test, which costs about one cent:
 
@@ -100,7 +93,7 @@ nohup python -u main.py --agent_type awm $COMMON --output_path output/${GAME}_aw
 
 On Library, the three runs together took about 11 hours and 4 USD.
 
-- **Never start the same run twice in the same `--output_path`**: JitRL would reload the previous memory and the scores would be wrong.
+- Never start the same run twice in the same `--output_path`: JitRL would reload the previous memory and the scores would be wrong.
 - Do not change the code or install packages while runs are in progress.
 
 Check progress, then draw the curves once the runs are finished:
@@ -110,6 +103,34 @@ grep "finished. Score" logs/${GAME}_*.txt
 grep -cE "^\[(TIMEOUT|EMPTY_RESPONSE)\]" logs/${GAME}_*.txt
 python plot_curves.py $GAME
 ```
+
+Zork 3 without the exploration bonus: add `--exploration_alpha 0` to the JitRL command and use another `--output_path`, such as `output/zork3_jitrl_alpha0`. The comparison figure is drawn with `python plot_no_bonus.py`.
+
+### Settings
+
+| Setting | Value |
+|---|---|
+| LLM (agent, step evaluator, AWM workflows) | Qwen3-32B, reasoning mode off |
+| Embeddings | `text-embedding-ada-002` |
+| Episodes per run / steps per episode | 50 / 60 |
+| Seed | `--seed 0`; the game itself uses its fixed walkthrough seed (Jericho 3.3.1) |
+| Other hyperparameters | as in Table 10 of the paper |
+
+The seed fixes the order of the valid actions and the exploration draws, but LLM answers are not fully deterministic, so scores can vary slightly between runs. We use Qwen3-32B because the paper's main model, Gemini 2.5 Flash, is no longer available.
+
+### Results
+
+Average score over 50 episodes. Our values are averages of two runs, except JitRL and Static on Zork 1 (one run).
+
+| Method | Library | Zork 1 | Zork 3 |
+|---|---|---|---|
+| Static | 16.0 | 7.4 | 1.75 |
+| AWM | 7.4 | 0.8 | 1.03 |
+| JitRL | **21.0** | **15.8** | 1.12 |
+| JitRL without the exploration bonus | | | 1.65 |
+| *JitRL in the paper (Qwen3-32B)* | *20.8* | *42.1* | *2.3* |
+
+JitRL matches the paper on Library. On Zork 1, it doubles the score of Static but stays below the paper. On Zork 3, the exploration bonus pushes the agent to drop or turn off its lamp and die in the dark; without the bonus, the score rises from 1.12 to 1.65.
 
 ## Extension: JitRL under concept drift
 
@@ -158,47 +179,17 @@ python ../TextWorld/plot_results.py      # figures -> TextWorld/results/fig_*.pn
 
 The table and figures used in the report are committed in `TextWorld/results/`.
 
-## Settings
+**Results.** Share of games where the first chest opened is the key chest, mean over 5 runs (A': return to version A).
 
-| Setting | Value |
-|---|---|
-| LLM (agent, step evaluator, AWM workflows) | Qwen3-32B, reasoning mode off |
-| Embeddings | `text-embedding-ada-002` |
-| Episodes per run / steps per episode | 50 / 60 |
-| Seed | `--seed 0`; the game itself uses its fixed walkthrough seed (Jericho 3.3.1) |
-| Other hyperparameters | as in Table 10 of the paper |
-
-The seed controls our code, but LLM answers are not fully deterministic: scores can vary slightly between runs.
-
-We use Qwen3-32B because the paper's main model, Gemini 2.5 Flash, is no longer available.
-
-**Methods.** *JitRL* is the full agent. *Static* is the same agent with its memory switched off. *AWM* is the authors' implementation, to which we added the list of valid actions that JitRL already receives.
-
-## Results so far
-
-Average score over 50 episodes. Two values = two independent runs.
-
-| Method | Library | Zork 1 | Zork 3 |
+| Strategy | A | B | A' |
 |---|---|---|---|
-| Static | 15.7 / 16.2 | 7.4 | 1.70 / 1.80 |
-| AWM | 11.2 / 3.6 | 0.0 / 1.5 | 2.00 / 0.06 |
-| **JitRL** | **22.0 / 20.1** | **15.8** | **1.16 / 1.08** |
-| *JitRL in the paper (Qwen3-32B)* | *20.8* | *42.1* | *2.3* |
+| original | 85% | 0% | 100% |
+| window | 71% | 63% | 68% |
+| ADWIN + reset | 72% | 27% | 0% |
+| ADWIN + archive | 85% | 12% | 37% |
 
-JitRL matches the paper on Library. On Zork 1 it gets twice the score of Static, but stays far below the paper. On Zork 3 it is below Static.
+Without forgetting, the agent never adapts to the change. The sliding window adapts within a few games, but it also forgets the cabinet rule, which never changes. ADWIN raises its alarm 7 to 9 games after the change. The archive locates the change point exactly, but its benefit is limited by the delay of the detector.
 
-### Zork 3 without the exploration bonus
+## Authors
 
-On Zork 3, JitRL often drops or turns off its lamp and dies in the dark. We tested it without the exploration bonus (`--exploration_alpha 0` instead of 5), with all other settings unchanged:
-
-| Zork 3 | Run 1 | Run 2 | Average |
-|---|---|---|---|
-| Static | 1.70 | 1.80 | 1.75 |
-| JitRL (bonus = 5) | 1.16 | 1.08 | 1.12 |
-| **JitRL without the bonus** | **1.46** | **1.84** | **1.65** |
-
-To run it, add `--exploration_alpha 0` to the JitRL command and use another `--output_path`, such as `output/zork3_jitrl_alpha0`.
-
-## Author
-
-Antoine Chosson, Jad El Azzi, Adrien Créténier — MSc Data Science, École Polytechnique
+Antoine Chosson, Adrien Créténier, Jad El Azzi. MSc Data Science, École Polytechnique.
